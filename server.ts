@@ -2,6 +2,7 @@ import express from 'express';
 import { createServer } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import path from 'path';
+import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { SEED_ACCOUNTS, INITIAL_POSTS, INITIAL_MESSAGES } from './src/data/seedUsers.js';
 import { User, Post, Message, Comment, Reaction } from './src/types.js';
@@ -15,6 +16,37 @@ app.use(express.json({ limit: '15mb' }));
 let users: (User & { password?: string })[] = [...SEED_ACCOUNTS];
 let posts: Post[] = [...INITIAL_POSTS];
 let messages: Message[] = [...INITIAL_MESSAGES];
+
+const DB_FILE = path.join(process.cwd(), 'db.json');
+
+function loadData() {
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.users) && data.users.length > 0) users = data.users;
+      if (Array.isArray(data.posts) && data.posts.length > 0) posts = data.posts;
+      if (Array.isArray(data.messages) && data.messages.length > 0) messages = data.messages;
+      console.log(`[Database] Loaded ${users.length} users, ${posts.length} posts, ${messages.length} messages.`);
+      return;
+    }
+  } catch (err) {
+    console.error('[Database] Error reading db.json:', err);
+  }
+  saveData();
+}
+
+function saveData() {
+  try {
+    const data = { users, posts, messages };
+    fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('[Database] Error writing db.json:', err);
+  }
+}
+
+// Load data on boot
+loadData();
 
 // Map of userId -> Set of connected WebSockets
 const userSockets = new Map<string, Set<WebSocket>>();
@@ -98,6 +130,7 @@ app.post('/api/auth/register', (req, res) => {
   };
 
   users.push(newUser);
+  saveData();
 
   const { password: _, ...userWithoutPass } = newUser;
   broadcastAll({ type: 'user_registered', user: userWithoutPass });
@@ -126,6 +159,8 @@ app.put('/api/users/:id', (req, res) => {
   if (name !== undefined) user.name = name;
   if (bio !== undefined) user.bio = bio;
   if (avatar !== undefined) user.avatar = avatar;
+
+  saveData();
 
   const { password, ...safeUser } = user;
   broadcastAll({ type: 'user_updated', user: safeUser });
@@ -160,6 +195,7 @@ app.post('/api/posts', (req, res) => {
 
   author.postsCount = (author.postsCount || 0) + 1;
   posts.unshift(newPost);
+  saveData();
 
   broadcastAll({ type: 'post_created', post: newPost });
   res.status(201).json(newPost);
@@ -178,6 +214,7 @@ app.post('/api/posts/:id/like', (req, res) => {
     post.likes.push(userId);
   }
 
+  saveData();
   broadcastAll({ type: 'post_updated', post });
   res.json(post);
 });
@@ -203,6 +240,8 @@ app.post('/api/posts/:id/comment', (req, res) => {
   };
 
   post.comments.push(newComment);
+  saveData();
+
   broadcastAll({ type: 'post_updated', post });
   res.status(201).json(newComment);
 });
@@ -219,12 +258,18 @@ app.get('/api/messages', (req, res) => {
       (m.senderId === targetUserId && m.receiverId === currentUserId)
   );
 
+  let updatedRead = false;
   // Mark messages as read for current user
   threadMessages.forEach(m => {
     if (m.receiverId === currentUserId && m.status !== 'read') {
       m.status = 'read';
+      updatedRead = true;
     }
   });
+
+  if (updatedRead) {
+    saveData();
+  }
 
   res.json(threadMessages);
 });
@@ -250,6 +295,7 @@ app.post('/api/messages', (req, res) => {
   };
 
   messages.push(newMsg);
+  saveData();
 
   // Send real-time WS message to receiver and sender
   sendToUser(receiverId, { type: 'chat_message', message: newMsg });
@@ -337,6 +383,7 @@ wss.on('connection', (ws) => {
             reactions: [],
           };
           messages.push(newMsg);
+          saveData();
 
           sendToUser(receiverId, { type: 'chat_message', message: newMsg });
           sendToUser(senderId, { type: 'chat_message', message: newMsg });
@@ -359,6 +406,8 @@ wss.on('connection', (ws) => {
           } else {
             msg.reactions.push({ emoji, userId });
           }
+
+          saveData();
 
           sendToUser(msg.senderId, { type: 'reaction', message: msg });
           sendToUser(msg.receiverId, { type: 'reaction', message: msg });
