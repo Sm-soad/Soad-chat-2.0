@@ -1,0 +1,40 @@
+{
+  "entities": {
+    "users": {
+      "id": "string",
+      "idNumber": "number",
+      "username": "string",
+      "password": "string",
+      "avatar": "string",
+      "bio": "string",
+      "isOnline": "boolean",
+      "lastSeen": "string",
+      "friendsCount": "number",
+      "postsCount": "number"
+    },
+    "posts": {
+      "id": "string",
+      "authorId": "string",
+      "authorName": "string",
+      "authorAvatar": "string",
+      "authorIdNumber": "number",
+      "content": "string",
+      "image": "string",
+      "video": "string",
+      "createdAt": "string",
+      "likes": "array",
+      "comments": "array"
+    },
+    "messages": {
+      "id": "string",
+      "senderId": "string",
+      "receiverId": "string",
+      "content": "string",
+      "mediaUrl": "string",
+      "mediaType": "string",
+      "timestamp": "string",
+      "status": "string",
+      "reactions": "array"
+    }
+  }
+}

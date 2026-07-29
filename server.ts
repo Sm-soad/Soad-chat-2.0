@@ -6,20 +6,28 @@ import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { SEED_ACCOUNTS, INITIAL_POSTS, INITIAL_MESSAGES } from './src/data/seedUsers.js';
 import { User, Post, Message, Comment, Reaction } from './src/types.js';
+import {
+  loadFirestoreData,
+  saveFirestoreUser,
+  saveFirestorePost,
+  saveFirestoreMessage,
+  StoredUser
+} from './src/lib/firebaseStore.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
-// Memory Data Store
-let users: (User & { password?: string })[] = [...SEED_ACCOUNTS];
+// Memory Data Store (backed by Firestore)
+let users: StoredUser[] = [...SEED_ACCOUNTS];
 let posts: Post[] = [...INITIAL_POSTS];
 let messages: Message[] = [...INITIAL_MESSAGES];
 
 const DB_FILE = path.join(process.cwd(), 'db.json');
 
-function loadData() {
+async function loadData() {
+  // First load local db.json if available
   try {
     if (fs.existsSync(DB_FILE)) {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
@@ -27,12 +35,21 @@ function loadData() {
       if (Array.isArray(data.users) && data.users.length > 0) users = data.users;
       if (Array.isArray(data.posts) && data.posts.length > 0) posts = data.posts;
       if (Array.isArray(data.messages) && data.messages.length > 0) messages = data.messages;
-      console.log(`[Database] Loaded ${users.length} users, ${posts.length} posts, ${messages.length} messages.`);
-      return;
     }
   } catch (err) {
-    console.error('[Database] Error reading db.json:', err);
+    console.error('[Database] Error reading local db.json:', err);
   }
+
+  // Next sync with Firebase Firestore (permanent cloud database)
+  try {
+    const fsData = await loadFirestoreData();
+    if (fsData.users && fsData.users.length > 0) users = fsData.users;
+    if (fsData.posts && fsData.posts.length > 0) posts = fsData.posts;
+    if (fsData.messages && fsData.messages.length > 0) messages = fsData.messages;
+  } catch (err) {
+    console.error('[Database] Firestore load failed, falling back to cached/seed data:', err);
+  }
+
   saveData();
 }
 
@@ -44,9 +61,6 @@ function saveData() {
     console.error('[Database] Error writing db.json:', err);
   }
 }
-
-// Load data on boot
-loadData();
 
 // Map of userId -> Set of connected WebSockets
 const userSockets = new Map<string, Set<WebSocket>>();
@@ -131,6 +145,7 @@ app.post('/api/auth/register', (req, res) => {
 
   users.push(newUser);
   saveData();
+  saveFirestoreUser(newUser);
 
   const { password: _, ...userWithoutPass } = newUser;
   broadcastAll({ type: 'user_registered', user: userWithoutPass });
@@ -161,6 +176,7 @@ app.put('/api/users/:id', (req, res) => {
   if (avatar !== undefined) user.avatar = avatar;
 
   saveData();
+  saveFirestoreUser(user);
 
   const { password, ...safeUser } = user;
   broadcastAll({ type: 'user_updated', user: safeUser });
@@ -196,6 +212,8 @@ app.post('/api/posts', (req, res) => {
   author.postsCount = (author.postsCount || 0) + 1;
   posts.unshift(newPost);
   saveData();
+  saveFirestorePost(newPost);
+  saveFirestoreUser(author);
 
   broadcastAll({ type: 'post_created', post: newPost });
   res.status(201).json(newPost);
@@ -215,6 +233,7 @@ app.post('/api/posts/:id/like', (req, res) => {
   }
 
   saveData();
+  saveFirestorePost(post);
   broadcastAll({ type: 'post_updated', post });
   res.json(post);
 });
@@ -241,6 +260,7 @@ app.post('/api/posts/:id/comment', (req, res) => {
 
   post.comments.push(newComment);
   saveData();
+  saveFirestorePost(post);
 
   broadcastAll({ type: 'post_updated', post });
   res.status(201).json(newComment);
@@ -264,6 +284,7 @@ app.get('/api/messages', (req, res) => {
     if (m.receiverId === currentUserId && m.status !== 'read') {
       m.status = 'read';
       updatedRead = true;
+      saveFirestoreMessage(m);
     }
   });
 
@@ -296,6 +317,7 @@ app.post('/api/messages', (req, res) => {
 
   messages.push(newMsg);
   saveData();
+  saveFirestoreMessage(newMsg);
 
   // Send real-time WS message to receiver and sender
   sendToUser(receiverId, { type: 'chat_message', message: newMsg });
@@ -436,6 +458,9 @@ wss.on('connection', (ws) => {
 });
 
 async function start() {
+  // Load data from Firebase Firestore before accepting requests
+  await loadData();
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
