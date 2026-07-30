@@ -410,6 +410,7 @@ wss.on('connection', (ws) => {
           };
           messages.push(newMsg);
           saveData();
+          saveFirestoreMessage(newMsg);
 
           sendToUser(receiverId, { type: 'chat_message', message: newMsg });
           sendToUser(senderId, { type: 'chat_message', message: newMsg });
@@ -434,6 +435,7 @@ wss.on('connection', (ws) => {
           }
 
           saveData();
+          saveFirestoreMessage(msg);
 
           sendToUser(msg.senderId, { type: 'reaction', message: msg });
           sendToUser(msg.receiverId, { type: 'reaction', message: msg });

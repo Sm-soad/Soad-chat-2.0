@@ -30,6 +30,23 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(50);
+
+  // 50 Second Server Checking Countdown Timer during login/registration
+  React.useEffect(() => {
+    let interval: any = null;
+    if (loading) {
+      setSecondsLeft(50);
+      interval = setInterval(() => {
+        setSecondsLeft((prev) => (prev > 1 ? prev - 1 : 1));
+      }, 1000);
+    } else {
+      setSecondsLeft(50);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [loading]);
 
   // Profile Picture File Upload Handler (Gallery Pick)
   const handleAvatarFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -289,6 +306,33 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
             {error && (
               <div id="login-error-alert" className="mb-4 p-3 bg-red-950/60 border border-red-800/80 rounded-2xl text-red-200 text-xs font-medium text-center shadow">
                 {error}
+              </div>
+            )}
+
+            {loading && (
+              <div id="server-checking-notice" className="mb-5 p-4 bg-gradient-to-br from-amber-950/90 via-zinc-900 to-amber-950/90 border-2 border-amber-500/70 rounded-2xl text-amber-200 text-xs shadow-2xl space-y-3">
+                <div className="flex items-center justify-center gap-2 text-amber-300 font-black text-xs uppercase tracking-wider">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+                  <Sparkles className="w-4 h-4 text-amber-400 animate-spin" />
+                  <span>Checking Account & Starting Server</span>
+                </div>
+
+                <p className="font-extrabold text-white text-sm leading-relaxed bg-zinc-950/90 p-3.5 rounded-xl border border-amber-500/40 text-center shadow-inner">
+                  please Be patient {secondsLeft} second our server is Checking your Number And password
+                </p>
+
+                <div className="space-y-1">
+                  <div className="w-full bg-zinc-800 rounded-full h-2.5 overflow-hidden border border-zinc-700">
+                    <div
+                      className="bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-500 h-full transition-all duration-1000 ease-linear"
+                      style={{ width: `${Math.max(4, ((50 - secondsLeft) / 50) * 100)}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-zinc-400 font-mono pt-1">
+                    <span>Server Verification Active</span>
+                    <span className="text-amber-300 font-bold">{secondsLeft}s remaining</span>
+                  </div>
+                </div>
               </div>
             )}
 

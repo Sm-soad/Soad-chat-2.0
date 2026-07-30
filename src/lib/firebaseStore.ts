@@ -30,6 +30,25 @@ try {
 
 export type StoredUser = User & { password?: string };
 
+function cleanForFirestore(obj: any): any {
+  if (obj === null || obj === undefined) {
+    return null;
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(item => cleanForFirestore(item));
+  }
+  if (typeof obj === 'object') {
+    const cleaned: any = {};
+    for (const [key, value] of Object.entries(obj)) {
+      if (value !== undefined) {
+        cleaned[key] = cleanForFirestore(value);
+      }
+    }
+    return cleaned;
+  }
+  return obj;
+}
+
 export async function loadFirestoreData(): Promise<{
   users: StoredUser[];
   posts: Post[];
@@ -66,30 +85,60 @@ export async function loadFirestoreData(): Promise<{
       loadedMessages.push(docSnap.data() as Message);
     });
 
-    // If Firestore is empty, seed it initially
+    // Ensure seed users exist in map, overridden by loaded users
+    const userMap = new Map<string, StoredUser>();
+    for (const u of SEED_ACCOUNTS) {
+      userMap.set(u.id, u);
+    }
+    for (const u of loadedUsers) {
+      userMap.set(u.id, u);
+    }
+    const finalUsers = Array.from(userMap.values());
+
+    // Ensure seed posts exist in map, overridden by loaded posts
+    const postMap = new Map<string, Post>();
+    for (const p of INITIAL_POSTS) {
+      postMap.set(p.id, p);
+    }
+    for (const p of loadedPosts) {
+      postMap.set(p.id, p);
+    }
+    const finalPosts = Array.from(postMap.values());
+
+    // Ensure seed messages exist in map, overridden by loaded messages
+    const messageMap = new Map<string, Message>();
+    for (const m of INITIAL_MESSAGES) {
+      messageMap.set(m.id, m);
+    }
+    for (const m of loadedMessages) {
+      messageMap.set(m.id, m);
+    }
+    const finalMessages = Array.from(messageMap.values());
+
+    // Sync seed defaults to Firestore if they were missing
     if (loadedUsers.length === 0) {
-      console.log('[Firebase] Empty database detected. Seeding initial data to Firestore...');
-      for (const u of SEED_ACCOUNTS) {
+      for (const u of finalUsers) {
         await saveFirestoreUser(u);
       }
-      for (const p of INITIAL_POSTS) {
+    }
+    if (loadedPosts.length === 0) {
+      for (const p of finalPosts) {
         await saveFirestorePost(p);
       }
-      for (const m of INITIAL_MESSAGES) {
+    }
+    if (loadedMessages.length === 0) {
+      for (const m of finalMessages) {
         await saveFirestoreMessage(m);
       }
-      loadedUsers = [...SEED_ACCOUNTS];
-      loadedPosts = [...INITIAL_POSTS];
-      loadedMessages = [...INITIAL_MESSAGES];
-    } else {
-      // Sort posts newest first
-      loadedPosts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      // Sort messages oldest first
-      loadedMessages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
     }
 
-    console.log(`[Firebase] Successfully loaded from Firestore: ${loadedUsers.length} users, ${loadedPosts.length} posts, ${loadedMessages.length} messages.`);
-    return { users: loadedUsers, posts: loadedPosts, messages: loadedMessages };
+    // Sort posts newest first
+    finalPosts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    // Sort messages oldest first
+    finalMessages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+    console.log(`[Firebase] Successfully loaded from Firestore: ${finalUsers.length} users, ${finalPosts.length} posts, ${finalMessages.length} messages.`);
+    return { users: finalUsers, posts: finalPosts, messages: finalMessages };
   } catch (err) {
     console.error('[Firebase] Error loading data from Firestore:', err);
     return {
@@ -103,7 +152,8 @@ export async function loadFirestoreData(): Promise<{
 export async function saveFirestoreUser(user: StoredUser): Promise<void> {
   if (!db || !user || !user.id) return;
   try {
-    await setDoc(doc(db, 'users', String(user.id)), user, { merge: true });
+    const cleaned = cleanForFirestore(user);
+    await setDoc(doc(db, 'users', String(user.id)), cleaned, { merge: true });
   } catch (err) {
     console.error(`[Firebase] Error saving user ${user.id}:`, err);
   }
@@ -112,7 +162,8 @@ export async function saveFirestoreUser(user: StoredUser): Promise<void> {
 export async function saveFirestorePost(post: Post): Promise<void> {
   if (!db || !post || !post.id) return;
   try {
-    await setDoc(doc(db, 'posts', String(post.id)), post, { merge: true });
+    const cleaned = cleanForFirestore(post);
+    await setDoc(doc(db, 'posts', String(post.id)), cleaned, { merge: true });
   } catch (err) {
     console.error(`[Firebase] Error saving post ${post.id}:`, err);
   }
@@ -121,7 +172,8 @@ export async function saveFirestorePost(post: Post): Promise<void> {
 export async function saveFirestoreMessage(message: Message): Promise<void> {
   if (!db || !message || !message.id) return;
   try {
-    await setDoc(doc(db, 'messages', String(message.id)), message, { merge: true });
+    const cleaned = cleanForFirestore(message);
+    await setDoc(doc(db, 'messages', String(message.id)), cleaned, { merge: true });
   } catch (err) {
     console.error(`[Firebase] Error saving message ${message.id}:`, err);
   }
