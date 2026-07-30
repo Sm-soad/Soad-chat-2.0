@@ -508,9 +508,16 @@ async function start() {
     });
   }
 
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`TalkVerse Server running on http://0.0.0.0:${PORT}`);
-  });
+  if (process.env.VERCEL) {
+    // On Vercel serverless, preload data asynchronously
+    loadData().catch(console.error);
+  } else {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`TalkVerse Server running on http://0.0.0.0:${PORT}`);
+    });
+  }
 }
 
 start();
+
+export default app;
