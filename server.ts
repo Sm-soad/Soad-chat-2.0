@@ -91,6 +91,10 @@ function broadcastAll(payload: any) {
 }
 
 // REST Endpoints
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'active', timestamp: new Date().toISOString() });
+});
+
 app.post('/api/auth/login', (req, res) => {
   const { idOrUsername, password } = req.body;
   if (!idOrUsername || !password) {
