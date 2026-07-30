@@ -1,6 +1,6 @@
 {
-  "name": "SOAD Chat",
-  "description": "A premium social media and Instagram-style real-time direct messaging application with photo sharing, public feeds, and account features.",
+  "name": "TalkVerse",
+  "description": "TalkVerse - Premium real-time social platform with photo feed, direct messaging, user profiles, and cloud database persistence.",
   "requestFramePermissions": ["camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

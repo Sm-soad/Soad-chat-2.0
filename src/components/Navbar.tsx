@@ -41,15 +41,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* DESKTOP SIDEBAR */}
       <aside id="desktop-sidebar" className="hidden md:flex flex-col w-64 h-screen fixed left-0 top-0 bg-zinc-950 border-r border-zinc-800/80 p-5 z-40 text-zinc-100">
         {/* Brand Logo */}
-        <div id="brand-logo" className="flex items-center gap-2.5 mb-8 px-2 cursor-pointer" onClick={() => setActiveTab('feed')}>
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-pink-500 via-purple-500 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow-lg shadow-pink-500/20">
-            S
+        <div id="brand-logo" className="flex items-center gap-3 mb-8 px-2 cursor-pointer group" onClick={() => setActiveTab('feed')}>
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-black text-2xl shadow-xl shadow-purple-500/30 group-hover:scale-105 transition-transform border border-white/20">
+            T
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent">
-              SOAD Chat
+            <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent drop-shadow">
+              TalkVerse
             </h1>
-            <p className="text-[10px] text-zinc-400 font-medium">Social & Direct Messaging</p>
+            <p className="text-[10px] text-zinc-400 font-semibold tracking-wider uppercase">Next-Gen Social App</p>
           </div>
         </div>
 

@@ -40,12 +40,34 @@ async function loadData() {
     console.error('[Database] Error reading local db.json:', err);
   }
 
-  // Next sync with Firebase Firestore (permanent cloud database)
+  // Next sync with Firebase Firestore (permanent cloud database) by merging
   try {
     const fsData = await loadFirestoreData();
-    if (fsData.users && fsData.users.length > 0) users = fsData.users;
-    if (fsData.posts && fsData.posts.length > 0) posts = fsData.posts;
-    if (fsData.messages && fsData.messages.length > 0) messages = fsData.messages;
+    if (fsData) {
+      // Merge users
+      const userMap = new Map<string, StoredUser>();
+      users.forEach(u => userMap.set(u.id, u));
+      (fsData.users || []).forEach(u => userMap.set(u.id, u));
+      users = Array.from(userMap.values());
+
+      // Merge posts
+      const postMap = new Map<string, Post>();
+      posts.forEach(p => postMap.set(p.id, p));
+      (fsData.posts || []).forEach(p => postMap.set(p.id, p));
+      posts = Array.from(postMap.values());
+      posts.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      // Merge messages
+      const msgMap = new Map<string, Message>();
+      messages.forEach(m => msgMap.set(m.id, m));
+      (fsData.messages || []).forEach(m => msgMap.set(m.id, m));
+      messages = Array.from(msgMap.values());
+      messages.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+      // Persist all merged posts to Firestore as backup
+      posts.forEach(p => saveFirestorePost(p));
+      users.forEach(u => saveFirestoreUser(u));
+    }
   } catch (err) {
     console.error('[Database] Firestore load failed, falling back to cached/seed data:', err);
   }
@@ -139,7 +161,7 @@ app.post('/api/auth/register', (req, res) => {
     name,
     password,
     avatar: avatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=300`,
-    bio: bio || '✨ New member on SOAD Chat!',
+    bio: bio || '✨ New member on TalkVerse!',
     isOnline: true,
     isVerified: false,
     postsCount: 0,
@@ -482,7 +504,7 @@ async function start() {
   }
 
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`SOAD Chat Server running on http://0.0.0.0:${PORT}`);
+    console.log(`TalkVerse Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

@@ -24,6 +24,43 @@ const SAMPLE_VIDEOS = [
   { name: 'City Night Lights', url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4' },
 ];
 
+function compressImageFile(file: File, maxWidth = 1000, maxHeight = 1000, quality = 0.8): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        if (height > maxHeight) {
+          width = Math.round((width * maxHeight) / height);
+          height = maxHeight;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } else {
+          resolve(e.target?.result as string);
+        }
+      };
+      img.onerror = () => resolve(e.target?.result as string || '');
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
 export const CreatePostModal: React.FC<CreatePostModalProps> = ({ currentUser, onClose, onPostCreated }) => {
   const [mediaType, setMediaType] = useState<'image' | 'video'>('image');
   const [imageUrl, setImageUrl] = useState('https://images.unsplash.com/photo-1518005020951-eccb494ad742?auto=format&fit=crop&q=80&w=1000');
@@ -47,20 +84,21 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({ currentUser, o
     if (!file) return;
 
     const isVideo = file.type.startsWith('video/');
-    const reader = new FileReader();
-
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        if (isVideo) {
-          setMediaType('video');
+    if (isVideo) {
+      setMediaType('video');
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
           setVideoUrl(reader.result);
-        } else {
-          setMediaType('image');
-          setImageUrl(reader.result);
         }
-      }
-    };
-    reader.readAsDataURL(file);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      setMediaType('image');
+      compressImageFile(file).then((compressed) => {
+        setImageUrl(compressed);
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -257,7 +295,7 @@ export const CreatePostModal: React.FC<CreatePostModalProps> = ({ currentUser, o
               rows={3}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
-              placeholder="Write a caption... #SOAD #Video #Vibes"
+              placeholder="Write a caption... #TalkVerse #Video #Vibes"
               className="w-full px-4 py-2.5 bg-zinc-800 border border-zinc-700 rounded-xl text-xs text-white focus:outline-none focus:border-pink-500"
             />
           </div>

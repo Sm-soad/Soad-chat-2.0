@@ -12,6 +12,9 @@ import { EditProfileModal } from './components/EditProfileModal';
 import { MessageCircle, Sparkles, Plus, Grid, Heart, ShieldCheck, BadgeCheck, Settings, Camera, X, Bell } from 'lucide-react';
 
 export default function App() {
+  // Splash Screen loading state
+  const [isInitialSplash, setIsInitialSplash] = useState<boolean>(true);
+
   // Default currentUser to null so new visitors land directly on the Login & Registration page!
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<'feed' | 'messages' | 'explore' | 'profile'>('feed');
@@ -36,6 +39,14 @@ export default function App() {
   const [showCreatePostModal, setShowCreatePostModal] = useState<boolean>(false);
   const [showEditProfileModal, setShowEditProfileModal] = useState<boolean>(false);
   const [viewingProfileUserId, setViewingProfileUserId] = useState<string | null>(null);
+
+  // Initial splash timer
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitialSplash(false);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Initial Data Fetch
   useEffect(() => {
@@ -80,7 +91,7 @@ export default function App() {
 
               // Request Chrome push notification if supported & granted
               if ('Notification' in window && Notification.permission === 'granted') {
-                new Notification(`SOAD Chat: @${sender.username}`, {
+                new Notification(`TalkVerse: @${sender.username}`, {
                   body: msg.text || 'Sent media',
                   icon: sender.avatar,
                 });
@@ -141,6 +152,56 @@ export default function App() {
   };
 
   const totalUnreadCount = threads.reduce((sum, t) => sum + t.unreadCount, 0);
+
+  // Show initial splash screen on first visit with TalkVerse logo and "Loading..."
+  if (isInitialSplash) {
+    return (
+      <div id="app-splash-screen" className="min-h-screen w-full bg-zinc-950 text-zinc-100 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+        {/* Ambient Glowing Background */}
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/3 w-80 h-80 bg-pink-600/15 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="z-10 flex flex-col items-center text-center space-y-6 max-w-sm">
+          {/* Logo Emblem */}
+          <div className="relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-3xl blur-md opacity-80 animate-pulse" />
+            <div className="relative w-24 h-24 rounded-3xl bg-zinc-950 border border-white/20 p-1.5 flex items-center justify-center shadow-2xl">
+              <div className="w-full h-full bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 rounded-2xl flex items-center justify-center text-white font-black text-4xl shadow-inner">
+                T
+              </div>
+            </div>
+          </div>
+
+          {/* Social App Name */}
+          <div className="space-y-1.5">
+            <h1 className="text-4xl font-black tracking-tight bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent drop-shadow-lg">
+              TalkVerse
+            </h1>
+            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">
+              Official Social Platform
+            </p>
+          </div>
+
+          {/* Down Loading Indicator */}
+          <div className="w-full space-y-2.5 pt-4">
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-pink-400">
+              <Sparkles className="w-4 h-4 animate-spin text-indigo-400" />
+              <span className="tracking-wide">Loading...</span>
+            </div>
+
+            <div className="w-full bg-zinc-900 border border-zinc-800 rounded-full h-2.5 overflow-hidden shadow-inner p-0.5">
+              <div className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full animate-pulse w-full" />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer info */}
+        <div className="absolute bottom-8 text-[11px] text-zinc-500 font-mono tracking-wider uppercase">
+          TalkVerse Platform • Live Server Ready
+        </div>
+      </div>
+    );
+  }
 
   // If user is not logged in, show the dedicated Login & Registration screen as 1st interface
   if (!currentUser) {
@@ -215,10 +276,10 @@ export default function App() {
         {/* Top Header Bar for Mobile/Tablet */}
         <div id="top-mobile-header" className="md:hidden flex items-center justify-between mb-4 pb-3 border-b border-zinc-800">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-black text-lg">
-              S
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-black text-lg shadow-md shadow-purple-500/20">
+              T
             </div>
-            <span className="font-extrabold text-lg text-white">SOAD Chat</span>
+            <span className="font-black text-lg bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent">TalkVerse</span>
           </div>
 
           <div className="flex items-center gap-2">

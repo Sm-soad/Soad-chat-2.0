@@ -60,10 +60,36 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      if (event.target?.result) {
-        setRegAvatar(event.target.result as string);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        const maxDim = 800;
+        if (width > maxDim) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        }
+        if (height > maxDim) {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setRegAvatar(canvas.toDataURL('image/jpeg', 0.8));
+        } else {
+          setRegAvatar(event.target?.result as string);
+        }
         setError(null);
-      }
+      };
+      img.onerror = () => {
+        setRegAvatar(event.target?.result as string);
+        setError(null);
+      };
+      img.src = event.target?.result as string;
     };
     reader.readAsDataURL(file);
   };
@@ -101,7 +127,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
         name: regName.trim(),
         username: regUsername.trim().toLowerCase().replace(/\s+/g, '_'),
         password: regPassword.trim(),
-        bio: regBio.trim() || '✨ Member on SOAD Chat',
+        bio: regBio.trim() || '✨ Member on TalkVerse',
         avatar: regAvatar,
       });
       // Set registered credentials to display the mandatory credentials notice screen
@@ -115,7 +141,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
 
   const copyCredentials = () => {
     if (!registeredCredentials) return;
-    const text = `SOAD Chat Credentials:\nUser ID: #${registeredCredentials.user.idNumber}\nUsername: @${registeredCredentials.user.username}\nPassword: ${registeredCredentials.passwordText}`;
+    const text = `TalkVerse Credentials:\nUser ID: #${registeredCredentials.user.idNumber}\nUsername: @${registeredCredentials.user.username}\nPassword: ${registeredCredentials.passwordText}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
@@ -137,7 +163,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
           <div>
             <h2 className="text-2xl font-black text-white tracking-tight">Account Registered Successfully!</h2>
             <p className="text-xs text-zinc-400 mt-1">
-              Welcome to SOAD Chat, <span className="text-pink-400 font-bold">{user.name}</span>!
+              Welcome to TalkVerse, <span className="text-pink-400 font-bold">{user.name}</span>!
             </p>
           </div>
 
@@ -184,9 +210,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
 
           <button
             onClick={() => onLoginSuccess(user)}
-            className="w-full py-3.5 bg-gradient-to-r from-pink-600 via-purple-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-xl transition-all"
+            className="w-full py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:to-pink-500 text-white font-extrabold text-xs rounded-2xl shadow-xl transition-all"
           >
-            I Have Saved My Credentials — Enter SOAD Chat
+            I Have Saved My Credentials — Enter TalkVerse
           </button>
         </div>
       </div>
@@ -208,17 +234,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
           <div>
             {/* Automatic Instagram-Style Brand Logo */}
             <div className="flex items-center gap-3.5 mb-6">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 p-0.5 shadow-xl shadow-pink-500/20">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 p-0.5 shadow-xl shadow-purple-500/30">
                 <div className="w-full h-full bg-zinc-950 rounded-[14px] flex items-center justify-center text-white">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-pink-500 to-indigo-600 flex items-center justify-center text-white font-black text-xl shadow">
-                    S
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-pink-500 flex items-center justify-center text-white font-black text-xl shadow">
+                    T
                   </div>
                 </div>
               </div>
 
               <div>
-                <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-pink-400 via-purple-400 to-indigo-400 bg-clip-text text-transparent flex items-center gap-1.5">
-                  <span>SOAD Chat</span>
+                <h1 className="text-2xl font-black tracking-tight bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent flex items-center gap-1.5">
+                  <span>TalkVerse</span>
                   <BadgeCheck className="w-5 h-5 text-sky-400 shrink-0" />
                 </h1>
                 <p className="text-xs text-zinc-400 font-medium">Real-Time Social & DM Platform</p>
@@ -226,7 +252,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
             </div>
 
             <p className="text-sm text-zinc-300 leading-relaxed mb-6">
-              Official SOAD Chat network. Upload pictures, videos, chat in real-time, comment, and connect with registered users.
+              Official TalkVerse social network. Upload pictures, videos, chat in real-time, comment, and connect with registered users.
             </p>
 
             <div className="space-y-3.5 mb-6">
@@ -263,7 +289,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
           </div>
 
           <div className="pt-4 border-t border-zinc-800/60 flex items-center justify-between text-[11px] text-zinc-500">
-            <span>SOAD Official Network</span>
+            <span>TalkVerse Official Network</span>
             <span className="flex items-center gap-1 text-emerald-400 font-mono">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Live Server Active
@@ -340,7 +366,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ onLoginSuccess, isFullPa
             {activeTab === 'register' && (
               <form id="register-form" onSubmit={handleRegister} className="space-y-3.5 max-w-sm mx-auto">
                 <div className="text-center mb-1">
-                  <h3 className="text-base font-bold text-white">Create Your SOAD Account</h3>
+                  <h3 className="text-base font-bold text-white">Create Your TalkVerse Account</h3>
                   <p className="text-xs text-zinc-400">First upload your profile photo, then enter account details</p>
                 </div>
 
