@@ -183,6 +183,10 @@ class WebSocketManager {
     }
   }
 
+  isConnected(): boolean {
+    return !!this.socket && this.socket.readyState === WebSocket.OPEN;
+  }
+
   on(type: string, callback: (data: any) => void) {
     if (!this.listeners.has(type)) {
       this.listeners.set(type, new Set());

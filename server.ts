@@ -342,14 +342,16 @@ app.post('/api/messages', (req, res) => {
   };
 
   messages.push(newMsg);
-  saveData();
-  saveFirestoreMessage(newMsg);
 
-  // Send real-time WS message to receiver and sender
+  // Send real-time WS message to receiver and sender instantly!
   sendToUser(receiverId, { type: 'chat_message', message: newMsg });
   sendToUser(senderId, { type: 'chat_message', message: newMsg });
 
   res.status(201).json(newMsg);
+
+  // Background persistence
+  saveData();
+  saveFirestoreMessage(newMsg).catch(err => console.error('Firestore save error:', err));
 });
 
 app.get('/api/threads/:userId', (req, res) => {
@@ -431,11 +433,14 @@ wss.on('connection', (ws) => {
             reactions: [],
           };
           messages.push(newMsg);
-          saveData();
-          saveFirestoreMessage(newMsg);
 
+          // Send real-time WS message to receiver and sender instantly!
           sendToUser(receiverId, { type: 'chat_message', message: newMsg });
           sendToUser(senderId, { type: 'chat_message', message: newMsg });
+
+          // Async background persistence
+          saveData();
+          saveFirestoreMessage(newMsg).catch(err => console.error('Firestore WS save error:', err));
         }
       } else if (data.type === 'typing') {
         const { senderId, receiverId, isTyping } = data;

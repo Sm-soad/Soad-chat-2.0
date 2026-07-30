@@ -35,6 +35,43 @@ interface DirectMessagesProps {
 
 const EMOJI_REACTIONS = ['❤️', '😂', '🔥', '😮', '👏', '👍', '😍', '🙌'];
 
+function compressImageFile(file: File, maxWidth = 900, maxHeight = 900, quality = 0.8): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        if (height > maxHeight) {
+          width = Math.round((width * maxHeight) / height);
+          height = maxHeight;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } else {
+          resolve(e.target?.result as string);
+        }
+      };
+      img.onerror = () => resolve((e.target?.result as string) || '');
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
 const SAMPLE_MEDIA_VIDEOS = [
   'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
   'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
@@ -150,6 +187,18 @@ export const DirectMessages: React.FC<DirectMessagesProps> = ({
       ) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
+          // Replace matching temporary optimistic message if present
+          const tempIdx = prev.findIndex((m) =>
+            m.id.startsWith('temp-') &&
+            m.senderId === msg.senderId &&
+            m.receiverId === msg.receiverId &&
+            m.text === msg.text
+          );
+          if (tempIdx !== -1) {
+            const updated = [...prev];
+            updated[tempIdx] = msg;
+            return updated;
+          }
           return [...prev, msg];
         });
       }
@@ -210,18 +259,24 @@ export const DirectMessages: React.FC<DirectMessagesProps> = ({
     if (!file) return;
 
     const isVideo = file.type.startsWith('video/');
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        setMediaUrlInput(event.target.result as string);
-        setMediaTypeInput(isVideo ? 'video' : 'image');
-      }
-    };
-    reader.readAsDataURL(file);
+    if (isVideo) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          setMediaUrlInput(event.target.result as string);
+          setMediaTypeInput('video');
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      compressImageFile(file).then((compressed) => {
+        setMediaUrlInput(compressed);
+        setMediaTypeInput('image');
+      });
+    }
   };
 
-  // Send Message
+  // Send Message with instant zero-latency optimistic rendering
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if ((!inputText.trim() && !mediaUrlInput) || !activeChatTargetUser) return;
@@ -229,6 +284,7 @@ export const DirectMessages: React.FC<DirectMessagesProps> = ({
     const textToSend = inputText.trim();
     const mediaToSend = mediaUrlInput;
     const mediaType = mediaTypeInput;
+    const replyId = replyToMessage?.id;
     
     setInputText('');
     setMediaUrlInput('');
@@ -236,17 +292,43 @@ export const DirectMessages: React.FC<DirectMessagesProps> = ({
     setShowEmojiPicker(false);
     setReplyToMessage(null);
 
-    try {
-      await sendMessage({
-        senderId: currentUser.id,
-        receiverId: activeChatTargetUser.id,
-        text: textToSend,
-        imageUrl: mediaType === 'image' && mediaToSend ? mediaToSend : undefined,
-        videoUrl: mediaType === 'video' && mediaToSend ? mediaToSend : undefined,
-        replyToId: replyToMessage?.id,
+    // Create optimistic message for instant 0ms user feedback
+    const tempMsgId = `temp-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const optimisticMsg: Message = {
+      id: tempMsgId,
+      senderId: currentUser.id,
+      receiverId: activeChatTargetUser.id,
+      text: textToSend,
+      imageUrl: mediaType === 'image' && mediaToSend ? mediaToSend : undefined,
+      videoUrl: mediaType === 'video' && mediaToSend ? mediaToSend : undefined,
+      replyToId: replyId,
+      createdAt: new Date().toISOString(),
+      status: 'sent',
+      reactions: [],
+    };
+
+    setMessages((prev) => [...prev, optimisticMsg]);
+
+    const msgPayload = {
+      senderId: currentUser.id,
+      receiverId: activeChatTargetUser.id,
+      text: textToSend,
+      imageUrl: mediaType === 'image' && mediaToSend ? mediaToSend : undefined,
+      videoUrl: mediaType === 'video' && mediaToSend ? mediaToSend : undefined,
+      replyToId: replyId,
+    };
+
+    if (wsManager.isConnected()) {
+      wsManager.send({
+        type: 'chat_message',
+        data: msgPayload,
       });
-    } catch (err) {
-      console.error('Failed sending message:', err);
+    } else {
+      try {
+        await sendMessage(msgPayload);
+      } catch (err) {
+        console.error('Failed sending message:', err);
+      }
     }
   };
 
